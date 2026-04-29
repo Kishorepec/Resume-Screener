@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Resume Screener — AWS AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b0c0f;
+    --surface: #13151a;
+    --border: #1e2128;
+    --border-bright: #2e3240;
+    --text: #e8eaf0;
+    --muted: #5a6070;
+    --accent: #4ade80;
+    --accent-dim: #1a3326;
+    --warn: #fb923c;
+    --warn-dim: #2d1a0e;
+    --info: #60a5fa;
+    --info-dim: #0e1e35;
+    --danger: #f87171;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px;
+    opacity: 0.4;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+
+  /* Header */
+  header { padding: 2.5rem 0 2rem; border-bottom: 1px solid var(--border-bright); margin-bottom: 2rem; }
+  .header-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+  .logo { display: flex; align-items: center; gap: 0.75rem; }
+  .logo-icon {
+    width: 42px; height: 42px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), #22c55e);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.2rem; flex-shrink: 0;
+  }
+  h1 { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; }
+  .tagline { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+  .aws-badges { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.75rem; }
+  .badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.62rem; padding: 3px 8px;
+    border: 1px solid var(--border-bright);
+    border-radius: 4px; color: var(--muted);
+    background: var(--surface);
+  }
+  .badge.green { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+
+  /* Auth bar */
+  #authBar {
+    background: var(--surface); border: 1px solid var(--border-bright);
+    border-radius: 12px; padding: 1.25rem 1.5rem;
+    margin-bottom: 1.5rem;
+    display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+  }
+  .auth-status { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+  .dot.green { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .dot.red { background: var(--danger); }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 0; border: 1px solid var(--border-bright); border-radius: 10px; overflow: hidden; margin-bottom: 1.5rem; background: var(--surface); }
+  .tab {
+    flex: 1; padding: 0.75rem; text-align: center;
+    font-size: 0.78rem; font-weight: 600; cursor: pointer;
+    color: var(--muted); transition: all 0.2s; border: none;
+    background: transparent; font-family: 'Syne', sans-serif;
+    letter-spacing: 0.04em;
+  }
+  .tab:hover { color: var(--text); background: var(--border); }
+  .tab.active { background: var(--accent-dim); color: var(--accent); border-bottom: 2px solid var(--accent); }
+
+  /* Panel */
+  .panel { display: none; animation: fadeIn 0.3s ease; }
+  .panel.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Card */
+  .card {
+    background: var(--surface); border: 1px solid var(--border-bright);
+    border-radius: 12px; padding: 1.5rem; margin-bottom: 1rem;
+  }
+  .card-title { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 1rem; }
+
+  /* Form elements */
+  .field { margin-bottom: 1rem; }
+  label { display: block; font-size: 0.72rem; font-weight: 600; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 0.4rem; }
+  input[type=text], input[type=email], textarea, select {
+    width: 100%; background: var(--bg); border: 1px solid var(--border-bright);
+    border-radius: 8px; padding: 0.65rem 0.85rem;
+    color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 0.78rem;
+    transition: border-color 0.2s; outline: none;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 90px; }
+
+  /* File upload */
+  .file-drop {
+    border: 2px dashed var(--border-bright); border-radius: 10px;
+    padding: 1.5rem; text-align: center; cursor: pointer;
+    transition: all 0.2s; background: var(--bg);
+  }
+  .file-drop:hover, .file-drop.dragging { border-color: var(--accent); background: var(--accent-dim); }
+  .file-drop .icon { font-size: 1.5rem; margin-bottom: 0.4rem; }
+  .file-drop p { font-size: 0.75rem; color: var(--muted); }
+  .file-drop .filename { color: var(--accent); font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; margin-top: 0.3rem; }
+  input[type=file] { display: none; }
+
+  /* Button */
+  .btn {
+    display: inline-flex; align-items: center; gap: 0.5rem;
+    padding: 0.65rem 1.4rem; border-radius: 8px; border: none;
+    font-family: 'Syne', sans-serif; font-size: 0.8rem; font-weight: 700;
+    cursor: pointer; transition: all 0.2s; letter-spacing: 0.04em;
+  }
+  .btn-primary { background: var(--accent); color: #0b0c0f; }
+  .btn-primary:hover { background: #22c55e; transform: translateY(-1px); box-shadow: 0 4px 20px rgba(74,222,128,0.3); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+  .btn-ghost { background: var(--surface); color: var(--text); border: 1px solid var(--border-bright); }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-sm { padding: 0.4rem 0.9rem; font-size: 0.72rem; }
+
+  /* Results */
+  .result-card {
+    background: var(--bg); border: 1px solid var(--border-bright);
+    border-radius: 10px; padding: 1.25rem; margin-bottom: 0.75rem;
+    transition: border-color 0.2s;
+    animation: slideIn 0.4s ease forwards;
+  }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
+  .result-card:hover { border-color: var(--border-bright); }
+  .result-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+  .candidate-name { font-size: 1rem; font-weight: 700; }
+  .score-pill {
+    font-family: 'JetBrains Mono', monospace; font-size: 0.9rem; font-weight: 500;
+    padding: 4px 12px; border-radius: 20px;
+  }
+  .score-pill.strong { background: var(--accent-dim); color: var(--accent); border: 1px solid var(--accent); }
+  .score-pill.good { background: var(--info-dim); color: var(--info); border: 1px solid var(--info); }
+  .score-pill.weak { background: var(--warn-dim); color: var(--warn); border: 1px solid var(--warn); }
+  .result-meta { font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; color: var(--muted); margin-top: 0.4rem; }
+  .keywords-row { display: flex; gap: 0.75rem; margin-top: 0.85rem; flex-wrap: wrap; }
+  .kw-group { flex: 1; min-width: 180px; }
+  .kw-label { font-size: 0.62rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.4rem; }
+  .kw-label.matched { color: var(--accent); }
+  .kw-label.missing { color: var(--danger); }
+  .kw-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+  .chip {
+    font-family: 'JetBrains Mono', monospace; font-size: 0.6rem;
+    padding: 2px 7px; border-radius: 4px;
+  }
+  .chip.matched { background: var(--accent-dim); color: var(--accent); }
+  .chip.missing { background: #1f1010; color: var(--danger); }
+
+  /* Progress bar */
+  .score-bar { height: 3px; background: var(--border); border-radius: 2px; margin-top: 0.75rem; overflow: hidden; }
+  .score-bar-fill { height: 100%; border-radius: 2px; transition: width 1s ease; }
+  .score-bar-fill.strong { background: var(--accent); }
+  .score-bar-fill.good { background: var(--info); }
+  .score-bar-fill.weak { background: var(--warn); }
+
+  /* Toast */
+  #toast {
+    position: fixed; bottom: 1.5rem; right: 1.5rem;
+    background: var(--surface); border: 1px solid var(--border-bright);
+    border-radius: 10px; padding: 0.85rem 1.25rem;
+    font-size: 0.78rem; z-index: 999; max-width: 320px;
+    transform: translateY(100px); opacity: 0;
+    transition: all 0.3s; pointer-events: none;
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+  #toast.success { border-color: var(--accent); color: var(--accent); }
+  #toast.error { border-color: var(--danger); color: var(--danger); }
+
+  /* Spinner */
+  .spinner {
+    width: 16px; height: 16px; border: 2px solid var(--border-bright);
+    border-top-color: var(--accent); border-radius: 50%;
+    animation: spin 0.7s linear infinite; display: inline-block;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Empty state */
+  .empty { text-align: center; padding: 3rem 1rem; color: var(--muted); }
+  .empty .icon { font-size: 2rem; margin-bottom: 0.5rem; }
+  .empty p { font-size: 0.78rem; }
+
+  /* Job selector */
+  .job-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 0.85rem 1rem; border: 1px solid var(--border-bright);
+    border-radius: 8px; margin-bottom: 0.5rem; cursor: pointer;
+    transition: all 0.15s; background: var(--bg);
+  }
+  .job-item:hover, .job-item.selected { border-color: var(--accent); background: var(--accent-dim); }
+  .job-item .job-title { font-size: 0.85rem; font-weight: 600; }
+  .job-item .job-id { font-family: 'JetBrains Mono', monospace; font-size: 0.62rem; color: var(--muted); margin-top: 2px; }
+
+  /* Login form */
+  .login-wrap { max-width: 380px; margin: 3rem auto; }
+  .login-wrap .card { text-align: center; }
+  .login-title { font-size: 1.2rem; font-weight: 800; margin-bottom: 0.25rem; }
+  .login-sub { font-size: 0.72rem; color: var(--muted); margin-bottom: 1.5rem; font-family: 'JetBrains Mono', monospace; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <div class="header-top">
+      <div class="logo">
+        <div class="logo-icon">🤖</div>
+        <div>
+          <h1>Resume Screener</h1>
+          <div class="tagline">// AI-powered · AWS Bedrock</div>
+        </div>
+      </div>
+      <div id="authBadge" style="display:none">
+        <span class="dot green"></span>
+        <span style="font-family:'JetBrains Mono',monospace;font-size:0.7rem;color:var(--accent)">Connected</span>
+        <button class="btn btn-ghost btn-sm" style="margin-left:0.5rem" onclick="logout()">Sign out</button>
+      </div>
+    </div>
+    <div class="aws-badges">
+      <span class="badge green">AWS Textract</span>
+      <span class="badge green">AWS Comprehend</span>
+      <span class="badge green">AWS DynamoDB</span>
+      <span class="badge green">AWS S3</span>
+      <span class="badge">Spring Boot 3</span>
+      <span class="badge">JWT Auth</span>
+    </div>
+  </header>
+
+  <!-- Login -->
+  <div id="loginView">
+    <div class="login-wrap">
+      <div class="card">
+        <div style="font-size:2rem;margin-bottom:0.75rem">🔐</div>
+        <div class="login-title">Sign In</div>
+        <div class="login-sub">resume-screener / api</div>
+        <div class="field" style="text-align:left">
+          <label>Username</label>
+          <input type="text" id="loginUser" value="admin" />
+        </div>
+        <div class="field" style="text-align:left">
+          <label>Password</label>
+          <input type="text" id="loginPass" value="admin123" />
+        </div>
+        <button class="btn btn-primary" style="width:100%" onclick="login()">
+          <span id="loginSpinner" style="display:none" class="spinner"></span>
+          Sign In
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main app -->
+  <div id="mainView" style="display:none">
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('post')">📋 Post Job</button>
+      <button class="tab" onclick="switchTab('screen')">📄 Screen Resume</button>
+      <button class="tab" onclick="switchTab('results')">📊 Results</button>
+    </div>
+
+    <!-- Post Job -->
+    <div id="tab-post" class="panel active">
+      <div class="card">
+        <div class="card-title">Create Job Posting</div>
+        <div class="field">
+          <label>Job Title</label>
+          <input type="text" id="jobTitle" placeholder="e.g. Senior Backend Engineer" />
+        </div>
+        <div class="field">
+          <label>Job Description</label>
+          <textarea id="jobDesc" placeholder="Paste the full job description here. Include required skills, technologies, and responsibilities. AWS Comprehend will extract key phrases automatically."></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="createJob()">
+          <span id="jobSpinner" style="display:none" class="spinner"></span>
+          ✦ Create Job
+        </button>
+      </div>
+
+      <div id="jobList" style="margin-top:1rem">
+        <div class="card-title" style="margin-bottom:0.75rem;font-size:0.7rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted)">Created Jobs</div>
+        <div id="jobItems"><div class="empty"><div class="icon">📋</div><p>No jobs yet. Create one above.</p></div></div>
+      </div>
+    </div>
+
+    <!-- Screen Resume -->
+    <div id="tab-screen" class="panel">
+      <div class="card">
+        <div class="card-title">Screen a Candidate</div>
+        <div class="field">
+          <label>Select Job</label>
+          <select id="jobSelect">
+            <option value="">— select a job —</option>
+          </select>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">
+          <div class="field">
+            <label>Candidate Name</label>
+            <input type="text" id="candName" placeholder="Full name" />
+          </div>
+          <div class="field">
+            <label>Email</label>
+            <input type="email" id="candEmail" placeholder="candidate@email.com" />
+          </div>
+        </div>
+        <div class="field">
+          <label>Resume PDF</label>
+          <div class="file-drop" id="fileDrop" onclick="document.getElementById('resumeFile').click()"
+               ondragover="event.preventDefault();this.classList.add('dragging')"
+               ondragleave="this.classList.remove('dragging')"
+               ondrop="handleDrop(event)">
+            <div class="icon">📄</div>
+            <p>Click to upload or drag & drop</p>
+            <div class="filename" id="fileName">No file selected</div>
+          </div>
+          <input type="file" id="resumeFile" accept=".pdf" onchange="handleFile(this)" />
+        </div>
+        <button class="btn btn-primary" onclick="screenResume()">
+          <span id="screenSpinner" style="display:none" class="spinner"></span>
+          ⚡ Screen Resume
+        </button>
+      </div>
+
+      <!-- Instant result -->
+      <div id="instantResult" style="display:none"></div>
+    </div>
+
+    <!-- Results -->
+    <div id="tab-results" class="panel">
+      <div class="card" style="margin-bottom:1rem">
+        <div class="card-title">Filter by Job</div>
+        <div style="display:flex;gap:0.75rem;align-items:center">
+          <select id="resultsJobSelect" style="flex:1">
+            <option value="">— select a job —</option>
+          </select>
+          <button class="btn btn-ghost" onclick="loadResults()">Load Results</button>
+        </div>
+      </div>
+      <div id="resultsList"><div class="empty"><div class="icon">📊</div><p>Select a job to see screening results.</p></div></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const API = 'http://localhost:8080';
+let token = localStorage.getItem('rs_token') || '';
+let jobs  = JSON.parse(localStorage.getItem('rs_jobs') || '[]');
+
+// ── Auth ──────────────────────────────────────────────────────
+function init() {
+  if (token) { showMain(); }
+}
+
+async function login() {
+  const u = document.getElementById('loginUser').value;
+  const p = document.getElementById('loginPass').value;
+  document.getElementById('loginSpinner').style.display = 'inline-block';
+  try {
+    const res = await fetch(`${API}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: u, password: p })
+    });
+    const data = await res.json();
+    if (data.token) {
+      token = data.token;
+      localStorage.setItem('rs_token', token);
+      showMain();
+      toast('Signed in successfully', 'success');
+    } else {
+      toast('Invalid credentials', 'error');
+    }
+  } catch(e) {
+    toast('Cannot reach server — is Spring Boot running?', 'error');
+  }
+  document.getElementById('loginSpinner').style.display = 'none';
+}
+
+function logout() {
+  token = '';
+  localStorage.removeItem('rs_token');
+  document.getElementById('mainView').style.display = 'none';
+  document.getElementById('loginView').style.display = 'block';
+  document.getElementById('authBadge').style.display = 'none';
+}
+
+function showMain() {
+  document.getElementById('loginView').style.display = 'none';
+  document.getElementById('mainView').style.display = 'block';
+  document.getElementById('authBadge').style.display = 'flex';
+  document.getElementById('authBadge').style.alignItems = 'center';
+  renderJobs();
+}
+
+// ── Tabs ──────────────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    t.classList.toggle('active', ['post','screen','results'][i] === name);
+  });
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById(`tab-${name}`).classList.add('active');
+  if (name === 'results') loadResults();
+}
+
+// ── Jobs ──────────────────────────────────────────────────────
+async function createJob() {
+  const title = document.getElementById('jobTitle').value.trim();
+  const desc  = document.getElementById('jobDesc').value.trim();
+  if (!title || !desc) { toast('Fill in both fields', 'error'); return; }
+
+  document.getElementById('jobSpinner').style.display = 'inline-block';
+  try {
+    const res = await fetch(`${API}/api/jobs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+      body: JSON.stringify({ title, description: desc })
+    });
+    const data = await res.json();
+    if (data.jobId) {
+      jobs.unshift({ jobId: data.jobId, title: data.title });
+      localStorage.setItem('rs_jobs', JSON.stringify(jobs));
+      renderJobs();
+      document.getElementById('jobTitle').value = '';
+      document.getElementById('jobDesc').value = '';
+      toast(`Job "${data.title}" created!`, 'success');
+    } else {
+      toast('Failed to create job', 'error');
+    }
+  } catch(e) { toast('Server error', 'error'); }
+  document.getElementById('jobSpinner').style.display = 'none';
+}
+
+function renderJobs() {
+  const el = document.getElementById('jobItems');
+  const sel1 = document.getElementById('jobSelect');
+  const sel2 = document.getElementById('resultsJobSelect');
+
+  if (jobs.length === 0) {
+    el.innerHTML = '<div class="empty"><div class="icon">📋</div><p>No jobs yet.</p></div>';
+  } else {
+    el.innerHTML = jobs.map(j => `
+      <div class="job-item">
+        <div>
+          <div class="job-title">${j.title}</div>
+          <div class="job-id">${j.jobId}</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="copyId('${j.jobId}')">Copy ID</button>
+      </div>`).join('');
+  }
+  // Populate selects
+  const opts = jobs.map(j => `<option value="${j.jobId}">${j.title}</option>`).join('');
+  sel1.innerHTML = '<option value="">— select a job —</option>' + opts;
+  sel2.innerHTML = '<option value="">— select a job —</option>' + opts;
+}
+
+function copyId(id) {
+  navigator.clipboard.writeText(id);
+  toast('Job ID copied', 'success');
+}
+
+// ── File handling ─────────────────────────────────────────────
+function handleFile(input) {
+  if (input.files[0]) {
+    document.getElementById('fileName').textContent = input.files[0].name;
+    document.getElementById('fileDrop').classList.add('dragging');
+    setTimeout(() => document.getElementById('fileDrop').classList.remove('dragging'), 300);
+  }
+}
+
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('fileDrop').classList.remove('dragging');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type === 'application/pdf') {
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    document.getElementById('resumeFile').files = dt.files;
+    document.getElementById('fileName').textContent = file.name;
+  } else {
+    toast('Only PDF files are supported', 'error');
+  }
+}
+
+// ── Screen Resume ─────────────────────────────────────────────
+async function screenResume() {
+  const jobId = document.getElementById('jobSelect').value;
+  const name  = document.getElementById('candName').value.trim();
+  const email = document.getElementById('candEmail').value.trim();
+  const file  = document.getElementById('resumeFile').files[0];
+
+  if (!jobId || !name || !email || !file) {
+    toast('Fill in all fields and upload a PDF', 'error'); return;
+  }
+
+  document.getElementById('screenSpinner').style.display = 'inline-block';
+  document.getElementById('instantResult').style.display = 'none';
+
+  const fd = new FormData();
+  fd.append('jobId', jobId);
+  fd.append('candidateName', name);
+  fd.append('email', email);
+  fd.append('resume', file);
+
+  try {
+    const res = await fetch(`${API}/api/resumes/screen`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${token}` },
+      body: fd
+    });
+    const data = await res.json();
+    if (data.matchScore !== undefined) {
+      toast('Resume screened successfully!', 'success');
+      document.getElementById('instantResult').style.display = 'block';
+      document.getElementById('instantResult').innerHTML = renderResultCard(data, true);
+      animateBars();
+    } else {
+      toast('Screening failed', 'error');
+    }
+  } catch(e) { toast('Server error: ' + e.message, 'error'); }
+  document.getElementById('screenSpinner').style.display = 'none';
+}
+
+// ── Results ───────────────────────────────────────────────────
+async function loadResults() {
+  const jobId = document.getElementById('resultsJobSelect').value;
+  if (!jobId) return;
+
+  const el = document.getElementById('resultsList');
+  el.innerHTML = '<div class="empty"><div class="spinner"></div><p style="margin-top:0.75rem">Loading…</p></div>';
+
+  try {
+    const res = await fetch(`${API}/api/resumes/results/${jobId}`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    const data = await res.json();
+    if (data.length === 0) {
+      el.innerHTML = '<div class="empty"><div class="icon">📭</div><p>No results yet for this job.</p></div>';
+    } else {
+      el.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem">
+          <span style="font-size:0.7rem;color:var(--muted);font-family:JetBrains Mono,monospace">${data.length} candidate(s) · ranked by score</span>
+        </div>
+        ${data.map(r => renderResultCard(r, false)).join('')}`;
+      animateBars();
+    }
+  } catch(e) { el.innerHTML = '<div class="empty"><p>Error loading results</p></div>'; }
+}
+
+function renderResultCard(r, isInstant) {
+  const cls = r.recommendation === 'STRONG_MATCH' ? 'strong' : r.recommendation === 'GOOD_MATCH' ? 'good' : 'weak';
+  const emoji = r.recommendation === 'STRONG_MATCH' ? '🎯' : r.recommendation === 'GOOD_MATCH' ? '👍' : '⚠️';
+  const matched = (r.matchedKeywords || []).slice(0, 6);
+  const missing = (r.missingKeywords || []).slice(0, 6);
+
+  return `
+    <div class="result-card" ${isInstant ? 'style="border-color:var(--accent)"' : ''}>
+      <div class="result-header">
+        <div>
+          <div class="candidate-name">${r.candidateName}</div>
+          <div class="result-meta">${r.email} · ${r.resumeId ? r.resumeId.substring(0,8) + '...' : ''}</div>
+        </div>
+        <div style="text-align:right">
+          <div class="score-pill ${cls}">${emoji} ${r.matchScore}%</div>
+          <div style="font-size:0.62rem;color:var(--muted);margin-top:4px;font-family:JetBrains Mono,monospace">${r.recommendation.replace('_',' ')}</div>
+        </div>
+      </div>
+      <div class="score-bar">
+        <div class="score-bar-fill ${cls}" style="width:0%" data-width="${r.matchScore}%"></div>
+      </div>
+      <div class="keywords-row">
+        ${matched.length > 0 ? `
+        <div class="kw-group">
+          <div class="kw-label matched">✓ Matched (${matched.length})</div>
+          <div class="kw-chips">${matched.map(k => `<span class="chip matched">${k}</span>`).join('')}</div>
+        </div>` : ''}
+        ${missing.length > 0 ? `
+        <div class="kw-group">
+          <div class="kw-label missing">✗ Missing (${missing.length})</div>
+          <div class="kw-chips">${missing.map(k => `<span class="chip missing">${k}</span>`).join('')}</div>
+        </div>` : ''}
+      </div>
+    </div>`;
+}
+
+function animateBars() {
+  setTimeout(() => {
+    document.querySelectorAll('.score-bar-fill').forEach(bar => {
+      bar.style.width = bar.dataset.width;
+    });
+  }, 100);
+}
+
+// ── Toast ─────────────────────────────────────────────────────
+function toast(msg, type = 'info') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `show ${type}`;
+  setTimeout(() => el.className = '', 3000);
+}
+
+init();
+</script>
+</body>
+</html>
